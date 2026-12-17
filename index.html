@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PGEX">
+<meta name="theme-color" content="#07070b">
+<title>PGEX TERMINAL</title>
+<link rel="icon" href="logo.png">
+<meta name="claude:search" content="Terminal de gama para QQQ e SPY com os níveis convertidos para NAS100 e US500. Você carrega o CSV da Cboe e navega por abas: painel com regime, sinal e escada de níveis; pré-market com mapa do dia e simulador da abertura arrastável; gráfico de gama por strike, fluxo e heatmap; e as linhas para o TradingView. Visual escuro elegante com acentos roxos, no estilo de dashboards de GEX como SpotGamma.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07070b;--p1:#0f0f16;--p2:#15151f;--p3:#1b1b28;--ln:#23233a;--ink:#ecebf5;--mut:#8b8aa6;--dim:#5d5c78;--neon:#a78bfa;--neon2:#7c3aed;--g:#34d399;--gs:rgba(52,211,153,.12);--r:#fb7185;--rs:rgba(251,113,133,.12);--am:#fb923c;--as:rgba(251,146,60,.12);--bl:#22d3ee;--bs:rgba(34,211,238,.12);--gold:#fbbf24;--sky:#7dd3fc}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+.n{font-variant-numeric:tabular-nums}.mut{color:var(--mut)}
+button,input{font:inherit;color:inherit}
+button{min-height:38px;padding:0 14px;border-radius:9px;border:1px solid var(--ln);background:var(--p2);cursor:pointer;font-weight:600;font-size:13px;transition:border-color .15s,background .15s}
+button:hover{border-color:var(--neon)}
+input{min-height:40px;border:1px solid var(--ln);border-radius:9px;background:var(--bg);padding:0 11px;font-size:16px;width:100%}
+input:focus{border-color:var(--neon);outline:none}
+:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+.wrap{max-width:1360px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:10;padding-top:env(safe-area-inset-top);background:rgba(7,7,11,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--ln)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:12px;padding-bottom:12px}
+.logo{font:900 17px Orbitron,Inter,sans-serif;letter-spacing:2px;margin-right:auto;display:flex;align-items:center;gap:10px}
+.logo img{width:30px;height:30px;display:block;filter:drop-shadow(0 0 8px rgba(167,139,250,.55))}
+.logo b{color:var(--neon)}
+.chip{font-size:12px;padding:7px 11px;border-radius:999px;background:var(--p2);border:1px solid var(--ln);color:var(--mut);display:inline-flex;gap:6px;align-items:center}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.chip.ok{color:var(--ink)}.chip.ok::before{background:var(--g);box-shadow:0 0 8px var(--g)}
+.chip.ex{color:var(--gold)}.chip.ex::before{background:var(--gold)}
+.up-btn{display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:9px;background:var(--neon2);color:#fff;font-weight:700;font-size:13px;cursor:pointer;border:1px solid var(--neon)}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;border:0;background:none;border-radius:0;min-height:44px;padding:0 14px;color:var(--mut);font:700 12px Orbitron,Inter,sans-serif;letter-spacing:1.2px;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--neon)}
+.tabs button:hover{color:var(--ink)}
+#msg{font-size:12.5px;padding:0 0 10px}
+#msg.err{color:var(--r)}#msg.ok{color:var(--g)}
+body.drop::after{content:"Solte os CSVs aqui";position:fixed;inset:12px;border:2px dashed var(--neon);border-radius:18px;display:grid;place-items:center;font:700 20px Orbitron,sans-serif;color:var(--neon);background:rgba(7,7,11,.7);z-index:50}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="logo"><img src="logo.png" alt="" width="30" height="30" onerror="this.remove()">PGEX <b>TERMINAL</b></div>
+    <span class="chip" id="chQ">QQQ</span>
+    <span class="chip" id="chS">SPY</span>
+    <label class="up-btn" for="arq">Carregar CSV</label>
+    <input type="file" id="arq" accept=".csv,.txt,text/csv,text/plain" multiple style="position:absolute;width:1px;height:1px;opacity:0">
+    <button id="exemplo">Exemplo</button>
+  </div>
+  <div class="wrap"><nav class="tabs" role="tablist">
+    <button role="tab" data-t="painel" aria-selected="true">PAINEL</button>
+    <button role="tab" data-t="pre" aria-selected="false">PRÉ-MARKET</button>
+    <button role="tab" data-t="gama" aria-selected="false">GAMA &amp; FLUXO</button>
+    <button role="tab" data-t="tv" aria-selected="false">TRADINGVIEW</button>
+  </nav></div>
+  <div class="wrap"><div id="msg" class="mut">Baixe o CSV do QQQ e do SPY na Cboe (Options Range = All) e carregue os dois de uma vez, ou arraste os arquivos para a página.</div></div>
+</header>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:18px 0 40px}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--p1);border:1px solid var(--ln);border-radius:16px;overflow:hidden;position:relative}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:1px;background:linear-gradient(90deg,transparent,var(--neon),transparent);opacity:.55}
+.ch{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--ln)}
+.ch h2{margin:0;font:900 16px Orbitron,Inter,sans-serif;letter-spacing:1.5px}
+.ch h2 small{font:500 12px Inter,sans-serif;color:var(--mut);letter-spacing:0;margin-left:8px}
+.reg{margin-left:auto;font:700 10.5px Orbitron,Inter,sans-serif;letter-spacing:1px;padding:7px 11px;border-radius:7px}
+.reg.up{background:var(--gs);color:var(--g)}.reg.dn{background:var(--rs);color:var(--r)}.reg.nd{background:var(--p2);color:var(--mut)}
+.sec{padding:16px 18px;border-bottom:1px solid var(--ln)}
+.sec:last-child{border-bottom:0}
+.st{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;font:700 10.5px Orbitron,Inter,sans-serif;letter-spacing:1.4px;color:var(--neon)}
+.st span:last-child{font:500 12px Inter,sans-serif;letter-spacing:0;color:var(--mut)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.two>.sec:first-child{border-right:1px solid var(--ln)}
+@media(max-width:640px){.two{grid-template-columns:minmax(0,1fr)}.two>.sec:first-child{border-right:0}}
+.empty{padding:46px 18px;text-align:center;color:var(--mut)}
+.prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.prices label{display:block;font-size:11px;color:var(--mut);margin-bottom:5px}
+.prices .big{font:700 22px Inter,sans-serif;line-height:40px;color:var(--am)}
+@media(max-width:560px){.prices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.resu{font-size:14.5px;line-height:1.6}
+.resu p{margin:0 0 6px}.resu p:last-child{margin:0}
+.resu b{color:var(--ink)}.resu .g{color:var(--g)}.resu .r{color:var(--r)}.resu .a{color:var(--bl)}
+.sig{border-radius:12px;padding:14px;margin-bottom:12px;border:1px solid var(--ln)}
+.sig.buy{background:var(--gs);border-color:rgba(52,211,153,.3)}.sig.sell{background:var(--rs);border-color:rgba(251,113,133,.3)}.sig.wait{background:var(--p2)}
+.sig b{display:block;font:900 17px Orbitron,Inter,sans-serif;letter-spacing:1px}
+.sig.buy b{color:var(--g)}.sig.sell b{color:var(--r)}.sig.wait b{color:var(--gold)}
+.sig p{margin:6px 0 0;font-size:13px}
+.trade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.trade div{background:rgba(7,7,11,.6);border-radius:9px;padding:8px 10px}
+.trade span{display:block;font-size:10.5px;color:var(--mut)}.trade b{font:700 15px Inter,sans-serif;letter-spacing:0}
+.ck{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;font-size:12.5px}
+.ck div{display:flex;gap:6px;align-items:baseline}.ck i{font-style:normal;font-weight:700;width:14px;flex:none}
+.ck .y{color:var(--g)}.ck .x{color:var(--dim)}
+.ck h4{margin:8px 0 2px;font:700 10px Orbitron,Inter,sans-serif;letter-spacing:1px;color:var(--mut)}
+.lad{display:grid;gap:4px}
+.lv{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;background:var(--p2)}
+.lv .t{font:700 10px Orbitron,Inter,sans-serif;letter-spacing:.6px;text-align:center;padding:5px 0;border-radius:6px}
+.lv .pr{font-size:15px;font-weight:700}.lv .pr small{display:block;font-size:11px;color:var(--mut);font-weight:500;margin-top:1px}
+.lv .d{font-size:12px;color:var(--mut);text-align:right;line-height:1.3}.lv .d b{display:block;color:var(--ink);font-weight:600}
+.tV{background:var(--gs);color:var(--g)}.tC{background:var(--rs);color:var(--r)}.tF{background:var(--as);color:var(--am)}.tA{background:var(--bs);color:var(--bl)}.tI{background:rgba(251,191,36,.12);color:var(--gold)}.tE{background:rgba(167,139,250,.12);color:var(--neon)}
+.lv.now{background:transparent;border:1px dashed var(--bl)}.lv.now .pr{color:var(--bl)}
+.lv.alvo{box-shadow:inset 3px 0 0 var(--bl)}
+</style>
+
+<style>
+.mapa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:620px){.mapa{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mapa .it{background:var(--p2);border:1px solid var(--ln);border-radius:12px;padding:12px}
+.mapa .it span{display:block;font:700 9.5px Orbitron,Inter,sans-serif;letter-spacing:1px;color:var(--mut)}
+.mapa .it b{display:block;font:700 18px Inter,sans-serif;margin:6px 0 4px}
+.mapa .it i{font-style:normal;font-size:12px;color:var(--mut);line-height:1.4;display:block}
+.play{grid-column:1/-1;background:var(--p2);border:1px solid var(--ln);border-radius:12px;padding:14px 16px;font-size:13.5px}
+.play>b{font:700 10.5px Orbitron,Inter,sans-serif;letter-spacing:1.4px;color:var(--neon)}
+.play ol{margin:8px 0 0;padding-left:18px}.play li{margin:6px 0;line-height:1.5}.play b{color:var(--ink)}
+.sim{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:16px}
+@media(max-width:640px){.sim{grid-template-columns:minmax(0,1fr)}}
+.lad2{position:relative;height:440px;border-radius:12px;background:var(--bg);border:1px solid var(--ln);overflow:hidden;cursor:ns-resize;touch-action:none;user-select:none}
+.lad2 .z{position:absolute;left:0;right:0}
+.z-out{background:repeating-linear-gradient(135deg,rgba(139,138,166,.06) 0 6px,transparent 6px 12px)}
+.z-up{background:rgba(34,211,238,.08)}.z-calm{background:rgba(52,211,153,.07)}.z-acel{background:rgba(167,139,250,.10)}.z-down{background:rgba(251,113,133,.09)}
+.z.on{box-shadow:inset 0 0 0 1px rgba(236,235,245,.25)}
+.lad2 .ln{position:absolute;left:0;right:0;height:0;border-top:1px dashed}
+.lad2 .lb{position:absolute;right:8px;transform:translateY(-50%);font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 0 6px #07070b,0 0 2px #07070b}
+.lad2 .lb small{font-weight:500;color:var(--mut);margin-left:5px}
+.lad2 .pm{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--bl);box-shadow:0 0 10px var(--bl);pointer-events:none}
+.lad2 .pm b{position:absolute;left:8px;transform:translateY(-50%);background:var(--bl);color:#041218;font-size:11px;padding:3px 8px;border-radius:6px}
+.lad2 .zl{position:absolute;left:10px;top:8px;font:700 9.5px Orbitron,Inter,sans-serif;letter-spacing:1px}
+.scard{border-radius:12px;padding:16px;border:1px solid var(--ln);background:var(--p2)}
+.scard h3{margin:0 0 4px;font:900 15px Orbitron,Inter,sans-serif;letter-spacing:1px}
+.scard .sub{font-size:12.5px;color:var(--mut);margin-bottom:10px}
+.scard .blk{border-radius:10px;padding:10px 12px;margin-top:8px;font-size:13px;line-height:1.5}
+.scard .blk b{display:block;font:700 9.5px Orbitron,Inter,sans-serif;letter-spacing:1px;margin-bottom:4px}
+.bfaz{background:var(--gs)}.bfaz b{color:var(--g)}.bnao{background:var(--rs)}.bnao b{color:var(--r)}.bcam{background:var(--bs)}.bcam b{color:var(--bl)}
+.path{display:grid;grid-template-columns:auto 1fr auto;gap:3px 8px;font-size:12.5px;align-items:center}.path .ar{font-weight:800}
+</style>
+
+<style>
+.prof{display:grid;gap:2px}
+.pr2{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 40px;align-items:center;font-size:11px;line-height:1;height:20px}
+.pr2 .k{color:var(--mut)}
+.pr2 .l,.pr2 .r{height:100%;display:flex;align-items:center}
+.pr2 .l{justify-content:flex-end;border-right:1px solid var(--ln)}
+.pr2 i{display:block;height:58%;min-height:3px;border-radius:3px}
+.pr2 .l i{background:linear-gradient(270deg,#fb7185,#9f1d3d)}
+.pr2 .r i{background:linear-gradient(90deg,#34d399,#0f7a55)}
+.pr2 .nm{font-weight:800;font-size:10px;text-align:right}
+.mk{display:flex;align-items:center;gap:8px;height:18px;font-size:11px}
+.mk span{font:700 9.5px Orbitron,Inter,sans-serif;letter-spacing:1px}.mk em{font-style:normal;color:var(--mut)}
+.mk i{flex:1;height:0;border-top:1.5px dashed currentColor;opacity:.75}
+.flipm{color:var(--am)}.nowm{color:var(--bl)}
+.leg{display:flex;gap:14px;font-size:11.5px;color:var(--mut);margin-top:10px;flex-wrap:wrap}
+.leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:var(--c)}
+.flow{display:flex;height:26px;border-radius:7px;overflow:hidden;font-size:11px;font-weight:700}
+.flow div{display:flex;align-items:center;justify-content:center;color:#05140c}
+.hm{border-collapse:collapse;width:100%;font-size:10.5px}
+.hm td,.hm th{padding:3px 4px;text-align:center}.hm th{color:var(--mut);font-weight:600}.hm td.k{color:var(--mut);text-align:left}
+.tvl{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.tvl div{background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-size:12px}
+.tvl b{display:block;font-size:17px;margin-top:2px}
+.out{width:100%;min-height:80px;background:var(--bg);border:1px solid var(--ln);border-radius:10px;color:var(--mut);font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:10px;resize:vertical}
+.help{padding:0 0 40px}
+.help details{background:var(--p1);border:1px solid var(--ln);border-radius:14px}
+.help summary{cursor:pointer;padding:14px 18px;font:700 11px Orbitron,Inter,sans-serif;letter-spacing:1.2px;min-height:44px;color:var(--mut)}
+.help .in{padding:0 18px 16px;color:var(--mut);font-size:13.5px}.help .in b{color:var(--ink)}
+</style>
+<main class="wrap">
+  <section class="tab on" id="t-painel"><div class="grid" id="g-painel"></div></section>
+  <section class="tab" id="t-pre"><div class="grid" id="g-pre"></div></section>
+  <section class="tab" id="t-gama"><div class="grid" id="g-gama"></div></section>
+  <section class="tab" id="t-tv"><div class="grid" id="g-tv"></div></section>
+</main>
+<section class="wrap help">
+  <details>
+    <summary>COMO LER</summary>
+    <div class="in">
+      <p><b>FLIP:</b> acima dele os dealers freiam o preço (mercado calmo, níveis seguram). Abaixo, eles aceleram (rompimentos andam, use stop maior ou mão menor).</p>
+      <p><b>V+ / V:</b> tetos, onde o dealer vende. <b>C+ / C:</b> pisos, onde o dealer compra. O <b>+</b> é o mais forte. <b>ÍMÃ:</b> strike com mais gama, que puxa o preço. <b>Máx/Mín esperada:</b> faixa provável do dia pela volatilidade implícita.</p>
+      <p><b>Pré-market:</b> arraste o preço na escada do simulador para ver, em cada cenário de abertura, o caminho provável, o que fazer e o que não fazer.</p>
+      <p>Dados da Cboe atrasados ~15 min; o open interest muda uma vez por dia. Modelo público (dealer vendido em calls e comprado em puts). É estimativa, não garantia. Entre sempre com confirmação no 5 minutos.</p>
+    </div>
+  </details>
+</section>
+
+<script>
+// Motor de cálculo — Plataforma de gama do Paulo
+// Lê a cadeia de opções da Cboe (CSV baixado ou tabela copiada) e calcula GEX, delta, fluxo e níveis.
+const GEX = (() => {
+  const MES = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  const num = s => {
+    if (s == null) return NaN;
+    s = String(s).trim().replace(/[,$%"]/g, '');
+    if (s === '' || s === '-' || s === '--') return NaN;
+    return parseFloat(s);
+  };
+  const isNumTok = s => /^[+-]?\d[\d,]*(\.\d+)?$/.test(String(s).trim()) || /^[+-]?\.\d+$/.test(String(s).trim()) || /^-{1,2}$/.test(String(s).trim());
+
+  // Horário de NY -> Date UTC (aproxima horário de verão: mar–out = UTC-4, resto UTC-5)
+  function nyToDate(y, mo, d, h = 16, mi = 0, se = 0) {
+    const off = (mo >= 2 && mo <= 9) ? 4 : 5;
+    return new Date(Date.UTC(y, mo, d, h + off, mi, se));
+  }
+  function parseExpText(t) {
+    let n = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(t);
+    if (n) return nyToDate(+n[1], +n[2] - 1, +n[3]);
+    n = /\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/.exec(t);
+    if (n) return nyToDate(n[3].length === 2 ? 2000 + +n[3] : +n[3], +n[1] - 1, +n[2]);
+    n = /\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2}),?\s+(\d{4})/i.exec(t);
+    const m = /(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/i.exec(t);
+    if (m) return nyToDate(+m[3], MES[m[1].toLowerCase()], +m[2]);
+    if (n) return nyToDate(+n[3], MES[n[1].slice(0, 3).toLowerCase()], +n[2]);
+    return null;
+  }
+  function parseOcc(sym) {
+    const m = /([A-Z.]{1,6})\s*(\d{2})(\d{2})(\d{2})([CP])(\d{8})/.exec(sym || '');
+    if (!m) return null;
+    return { root: m[1], exp: nyToDate(2000 + +m[2], +m[3] - 1, +m[4]), type: m[5], strike: +m[6] / 1000 };
+  }
+
+  function headerInfo(text) {
+    const info = { spot: NaN, time: null, symbol: '' };
+    const t = text.slice(0, 20000);
+    let m = /(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?\s*ET/.exec(t);
+    if (m) { info.time = nyToDate(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)); info.timeText = `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]} ET`; }
+    if (!info.time) {
+      const q = /Date\s*:\s*([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4}),?(?:\s+(?:at\s+)?(\d{1,2}):(\d{2})\s*(AM|PM)?\s*(?:(?:GMT|UTC)\s*([+-]\d{1,2})(?::?(\d{2}))?|(EST|EDT|ET))?)?/i.exec(t);
+      if (q && q[7] !== undefined && MES[q[1].slice(0, 3).toLowerCase()] !== undefined) {
+        let h = +(q[4] || 0); if (q[6] && /pm/i.test(q[6]) && h < 12) h += 12; if (q[6] && /am/i.test(q[6]) && h === 12) h = 0;
+        const off = +q[7], mo = MES[q[1].slice(0, 3).toLowerCase()];
+        const utc = new Date(Date.UTC(+q[3], mo, +q[2], h - off, +(q[5] || 0) - Math.sign(off) * +(q[8] || 0)));
+        const etOff = (mo >= 2 && mo <= 9) ? 4 : 5, et = new Date(utc - etOff * 36e5);
+        // depois do fechamento (16h ET) os dados são os do fechamento
+        const close = nyToDate(et.getUTCFullYear(), et.getUTCMonth(), et.getUTCDate(), 16, 0);
+        info.time = utc > close ? close : utc;
+        const e2 = new Date(info.time - etOff * 36e5);
+        info.timeText = `${e2.getUTCFullYear()}-${String(e2.getUTCMonth() + 1).padStart(2, '0')}-${String(e2.getUTCDate()).padStart(2, '0')} ${String(e2.getUTCHours()).padStart(2, '0')}:${String(e2.getUTCMinutes()).padStart(2, '0')} ET`;
+      } else if (q && MES[q[1].slice(0, 3).toLowerCase()] !== undefined) {
+        let h = +(q[4] || 16); if (q[6] && /pm/i.test(q[6]) && h < 12) h += 12; if (q[6] && /am/i.test(q[6]) && h === 12) h = 0;
+        const mo = MES[q[1].slice(0, 3).toLowerCase()];
+        info.time = nyToDate(+q[3], mo, +q[2], h, +(q[5] || 0));
+        info.timeText = `${q[3]}-${String(mo + 1).padStart(2, '0')}-${q[2].padStart(2, '0')} ${String(h).padStart(2, '0')}:${q[5] || '00'} ET`;
+      }
+    }
+    m = /([\d,]+\.\d+)\s*[\r\n\t ]+LAST\b/i.exec(t) || /\bLast(?: Sale)?\s*[:=]?\s*([\d,]+\.\d+)/i.exec(t);
+    if (m) info.spot = num(m[1]);
+    if (!(info.spot > 0)) {
+      const b = /([\d,]+\.\d+)\s*[\r\n\t ]+BID\b/i.exec(t), a = /([\d,]+\.\d+)\s*[\r\n\t ]+ASK\b/i.exec(t);
+      if (b && a) info.spot = (num(b[1]) + num(a[1])) / 2;
+      else {
+        const bb = /Bid\s*[:=]\s*([\d,]+\.\d+)/i.exec(t), aa = /Ask\s*[:=]\s*([\d,]+\.\d+)/i.exec(t);
+        if (bb && aa) info.spot = (num(bb[1]) + num(aa[1])) / 2;
+      }
+    }
+    m = /\b(QQQ|SPY|SPX|NDX|IWM|GLD)\b/.exec(t) || /\((?!ETF\))([A-Z]{2,5})\)/.exec(t);
+    if (m) info.symbol = m[1];
+    return info;
+  }
+
+  let SEP = ',';
+  function splitCsvLine(line) {
+    const out = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"') q = true;
+      else if (c === SEP) { out.push(cur); cur = ''; }
+      else cur += c;
+    }
+    out.push(cur);
+    return out.map(s => s.trim());
+  }
+
+  const FIELD = h => {
+    h = h.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (h === 'vol' || h === 'volume' || h === 'vol today' || h === 'volume today') return 'vol';
+    if (h === 'iv' || h.includes('implied') || h === 'impl vol' || h === 'ivol') return 'iv';
+    if (h === 'delta') return 'delta';
+    if (h === 'gamma') return 'gamma';
+    if (h === 'int' || h.includes('open int') || h === 'oi' || h === 'openinterest') return 'oi';
+    if (h === 'strike' || h === 'strike price') return 'strike';
+    if (h.startsWith('expir') || h === 'exp' || h === 'exp date' || h === 'expiry') return 'exp';
+    if (h === 'calls' || h === 'puts' || h.includes('symbol') || h === 'option' || h === 'contract') return 'sym';
+    if (h === 'bid') return 'bid';
+    if (h === 'ask') return 'ask';
+    if (h === 'type' || h === 'call put' || h === 'cp' || h === 'option type' || h === 'put call') return 'type';
+    return null;
+  };
+
+  // Formato CSV (botão "Download CSV")
+  function parseCsv(lines) {
+    let hi = -1;
+    for (let i = 0; i < Math.min(lines.length, 300); i++) {
+      const l = lines[i].toLowerCase();
+      if (l.includes('strike') && l.includes('gamma')) { SEP = l.includes('\t') && !l.includes(',') ? '\t' : (l.split(';').length > l.split(',').length ? ';' : ','); hi = i; break; }
+    }
+    if (hi < 0) return null;
+    const head = splitCsvLine(lines[hi]).map(FIELD);
+    const strikeIdx = head.indexOf('strike');
+    const gammaCount = head.filter(h => h === 'gamma').length;
+    const opts = [];
+    const pick = (cells, from, to) => {
+      const o = {};
+      for (let j = from; j < to; j++) if (head[j] && o[head[j]] === undefined) o[head[j]] = cells[j];
+      return o;
+    };
+    for (let i = hi + 1; i < lines.length; i++) {
+      if (!lines[i].trim()) continue;
+      const c = splitCsvLine(lines[i]);
+      if (c.length < 5) continue;
+      if (gammaCount >= 2 && strikeIdx > 0) {
+        const L = pick(c, 0, strikeIdx), R = pick(c, strikeIdx + 1, c.length);
+        const strike = num(c[strikeIdx]);
+        let exp = L.exp ? parseExpText(L.exp) : null;
+        const occC = parseOcc(L.sym), occP = parseOcc(R.sym);
+        if (!exp) exp = (occC && occC.exp) || (occP && occP.exp);
+        const k = strike > 0 ? strike : (occC ? occC.strike : NaN);
+        if (!(k > 0) || !exp) continue;
+        opts.push(mk('C', k, exp, L));
+        opts.push(mk('P', k, exp, R));
+      } else {
+        const o = pick(c, 0, c.length);
+        const occ = parseOcc(o.sym);
+        let type = o.type ? (/^p/i.test(o.type) ? 'P' : 'C') : (occ ? occ.type : null);
+        const k = num(o.strike) > 0 ? num(o.strike) : (occ ? occ.strike : NaN);
+        let exp = o.exp ? parseExpText(o.exp) : null;
+        if (!exp && occ) exp = occ.exp;
+        if (!type || !(k > 0) || !exp) continue;
+        opts.push(mk(type, k, exp, o));
+      }
+    }
+    return opts;
+  }
+
+  function mk(type, strike, exp, o) {
+    let iv = num(o.iv);
+    if (iv > 20) iv = iv / 100; // só converte quando vem claramente em %
+    return { type, strike, exp, iv: iv > 0 ? iv : NaN, delta: num(o.delta), gamma: num(o.gamma), oi: num(o.oi) || 0, vol: num(o.vol) || 0, bid: num(o.bid), ask: num(o.ask) };
+  }
+
+  // Formato "tabela copiada" da página (Ctrl+A, Ctrl+C)
+  function parseTable(lines) {
+    const opts = []; let exp = null;
+    for (const raw of lines) {
+      const line = raw.replace(/\u00a0/g, ' ');
+      const e = parseExpText(line);
+      const toks = line.split(/\t+|\s{2,}/).map(s => s.trim()).filter(Boolean);
+      // "QQQ 638.00" pode estar num token só; separa
+      const t2 = [];
+      for (const t of toks) {
+        const m = /^([A-Z]{1,6})\s+([\d,]+(?:\.\d+)?)$/.exec(t);
+        if (m) { t2.push(m[1]); t2.push(m[2]); } else t2.push(...t.split(/\s+/));
+      }
+      let done = false;
+      for (let i = 9; i < t2.length - 9 && !done; i++) {
+        if (/^[A-Z]{1,6}$/.test(t2[i]) && isNumTok(t2[i + 1])) {
+          const L = t2.slice(i - 9, i), R = t2.slice(i + 2, i + 11);
+          if (L.length === 9 && R.length === 9 && L.every(isNumTok) && R.every(isNumTok) && exp) {
+            const k = num(t2[i + 1]);
+            const f = a => ({ bid: a[2], ask: a[3], vol: a[4], iv: a[5], delta: a[6], gamma: a[7], oi: a[8] });
+            opts.push(mk('C', k, exp, f(L)));
+            opts.push(mk('P', k, exp, f(R)));
+            done = true;
+          }
+        }
+      }
+      if (!done && e) exp = e;
+    }
+    return opts;
+  }
+
+  function parse(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const lines = text.split(/\r?\n|\r/);
+    const info = headerInfo(text);
+    let options = parseCsv(lines);
+    let fmt = 'csv';
+    if (!options || options.length === 0) { options = parseTable(lines); fmt = 'tabela'; }
+    options = options.filter(o => o.strike > 0 && o.exp);
+    const hl = lines.find(l => /strike/i.test(l)) || '';
+    return { ...info, options, fmt, diag: { linhas: lines.length, cabecalho: hl.slice(0, 220), inicio: lines.slice(0, 3).join(' | ').slice(0, 300) } };
+  }
+
+  // ---------- Black-Scholes ----------
+  const R = 0.04;
+  const pdf = x => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+  function bsGamma(S, K, T, iv) {
+    if (!(iv > 0) || !(T > 0)) return 0;
+    const sT = iv * Math.sqrt(T);
+    const d1 = (Math.log(S / K) + (R + 0.5 * iv * iv) * T) / sT;
+    return pdf(d1) / (S * sT);
+  }
+
+  function estimateSpot(options) {
+    // strike com delta de call mais perto de 0,5 no vencimento mais próximo
+    const exps = [...new Set(options.map(o => +o.exp))].sort((a, b) => a - b);
+    for (const e of exps) {
+      const c = options.filter(o => +o.exp === e && o.type === 'C' && isFinite(o.delta));
+      if (c.length > 3) { c.sort((a, b) => Math.abs(a.delta - 0.5) - Math.abs(b.delta - 0.5)); return c[0].strike; }
+    }
+    return NaN;
+  }
+
+  function compute(data, cfg = {}) {
+    const S = data.spot;
+    const now = data.time || new Date();
+    const range = cfg.range || 0.05;
+    const MINT = 15 / (60 * 24 * 365);
+    const ops = data.options.map(o => {
+      const T = Math.max((o.exp - now) / (365 * 864e5), MINT);
+      const g = isFinite(o.gamma) && o.gamma > 0 ? o.gamma : bsGamma(S, o.strike, T, o.iv);
+      return { ...o, T, g, sign: o.type === 'C' ? 1 : -1 };
+    }).filter(o => o.T > 0 && o.strike > S * 0.7 && o.strike < S * 1.3);
+
+    const strikes = new Map();
+    const exps = [...new Set(ops.map(o => +o.exp))].sort((a, b) => a - b);
+    const nextExp = exps[0];
+    for (const o of ops) {
+      const k = o.strike;
+      if (!strikes.has(k)) strikes.set(k, { k, cG: 0, pG: 0, cD: 0, pD: 0, cV: 0, pV: 0, cOI: 0, pOI: 0, near: 0, c0: 0, p0: 0, week: 0, byExp: {} });
+      const s = strikes.get(k);
+      const gex = o.sign * o.g * o.oi * 100 * S * S * 0.01;
+      const dex = (isFinite(o.delta) ? o.delta : 0) * o.oi * 100 * S;
+      if (o.type === 'C') { s.cG += gex; s.cD += dex; s.cV += o.vol; s.cOI += o.oi; }
+      else { s.pG += gex; s.pD += dex; s.pV += o.vol; s.pOI += o.oi; }
+      if (+o.exp === nextExp || o.T <= 1.5 / 365) { s.near += gex; if (o.type === 'C') s.c0 += gex; else s.p0 += gex; }
+      if (o.T <= 7.5 / 365) s.week += gex;
+      s.byExp[+o.exp] = (s.byExp[+o.exp] || 0) + gex;
+    }
+    const all = [...strikes.values()].map(s => ({ ...s, net: s.cG + s.pG })).sort((a, b) => a.k - b.k);
+    const view = all.filter(s => s.k >= S * (1 - range) && s.k <= S * (1 + range));
+
+    // Perfil de gama total em preços hipotéticos -> gamma flip
+    const prof = [];
+    const steps = 160, lo = S * 0.9, hi = S * 1.1;
+    for (let i = 0; i <= steps; i++) {
+      const x = lo + (hi - lo) * i / steps;
+      let tot = 0;
+      for (const o of ops) {
+        const g = o.iv > 0 ? bsGamma(x, o.strike, o.T, o.iv) : (Math.abs(x - S) < 1e-9 ? o.g : 0);
+        tot += o.sign * g * o.oi * 100 * x * x * 0.01;
+      }
+      prof.push({ x, tot });
+    }
+    let flip = null, best = Infinity;
+    for (let i = 1; i < prof.length; i++) {
+      const a = prof[i - 1], b = prof[i];
+      if ((a.tot <= 0 && b.tot > 0) || (a.tot >= 0 && b.tot < 0)) {
+        const x = a.x + (b.x - a.x) * (Math.abs(a.tot) / (Math.abs(a.tot) + Math.abs(b.tot)));
+        if (Math.abs(x - S) < best) { best = Math.abs(x - S); flip = x; }
+      }
+    }
+    const totalAtSpot = all.reduce((t, s) => t + s.net, 0);
+
+    // Níveis com nome
+    const above = view.filter(s => s.k > S), below = view.filter(s => s.k <= S);
+    const levels = [];
+    const maxAbs = Math.max(1, ...view.map(s => Math.abs(s.net)));
+    const pickTop = (arr, key, n, exclude) => arr
+      .filter(s => !exclude.some(e => Math.abs(e - s.k) < 1e-9))
+      .sort((a, b) => key(b) - key(a)).slice(0, n);
+    const vPlus = pickTop(above, s => s.cG, 1, [])[0];
+    const cPlus = pickTop(below, s => -s.pG, 1, [])[0];
+    if (vPlus) levels.push({ name: 'V+', k: vPlus.k, val: vPlus.net });
+    if (cPlus) levels.push({ name: 'C+', k: cPlus.k, val: cPlus.net });
+    // Níveis V e C: só strikes FORTES (calls + puts >= 25% do strike mais forte da faixa),
+    // os que realmente concentram gama e onde o preço tende a parar, voltar ou "grudar".
+    const used = levels.map(l => l.k);
+    const forca = s => Math.abs(s.cG) + Math.abs(s.pG);
+    const mxF = Math.max(1, ...view.map(forca));
+    const minGap = s => Math.min(...used.map(u => Math.abs(u - s.k)));
+    for (const s of above.slice().sort((a, b) => forca(b) - forca(a))) {
+      if (levels.filter(l => l.name === 'V').length >= 3) break;
+      if (forca(s) < 0.25 * mxF) break;
+      if (used.length && minGap(s) < S * 0.004) continue;
+      levels.push({ name: 'V', k: s.k, val: s.net, f: forca(s) / mxF }); used.push(s.k);
+    }
+    for (const s of below.slice().sort((a, b) => forca(b) - forca(a))) {
+      if (levels.filter(l => l.name === 'C').length >= 3) break;
+      if (forca(s) < 0.25 * mxF) break;
+      if (used.length && minGap(s) < S * 0.004) continue;
+      levels.push({ name: 'C', k: s.k, val: s.net, f: forca(s) / mxF }); used.push(s.k);
+    }
+    if (flip) levels.push({ name: 'FLIP', k: +flip.toFixed(2), val: 0 });
+    levels.sort((a, b) => b.k - a.k);
+
+    const regime = flip ? (S >= flip ? 'positivo' : 'negativo') : (totalAtSpot >= 0 ? 'positivo' : 'negativo');
+    const acel = (flip && cPlus && cPlus.k < flip) ? [cPlus.k, flip] : null;
+
+    // ---------- Extras das plataformas profissionais ----------
+    const forcaK = s => Math.abs(s.cG) + Math.abs(s.pG);
+    // Ímã (Absolute Gamma): strike com a maior gama total. Funciona como ímã e reação forte.
+    const ima = view.slice().sort((a, b) => forcaK(b) - forcaK(a))[0];
+    const imaK = ima ? ima.k : null;
+    if (ima) levels.push({ name: 'IMA', k: ima.k, val: ima.net });
+    // Walls do vencimento mais próximo (0DTE / 1DTE): barreiras e ímãs do intraday
+    const v0 = above.slice().sort((a, b) => b.c0 - a.c0)[0], c0 = below.slice().sort((a, b) => a.p0 - b.p0)[0];
+    if (v0 && v0.c0 > 0) levels.push({ name: 'V0', k: v0.k, val: v0.c0 });
+    if (c0 && c0.p0 < 0) levels.push({ name: 'C0', k: c0.k, val: c0.p0 });
+    // Movimento esperado do dia (1D): IV no dinheiro do vencimento mais próximo com pelo menos ~1 dia
+    let em = null, emIv = null;
+    {
+      const cand = exps.filter(e => (e - now) / 864e5 >= 0.6).slice(0, 1).concat(exps.slice(0, 1));
+      for (const e of cand) {
+        const atm = ops.filter(o => +o.exp === e && o.iv > 0).sort((a, b) => Math.abs(a.strike - S) - Math.abs(b.strike - S));
+        const k0 = atm.length ? atm[0].strike : null;
+        const ivs = atm.filter(o => o.strike === k0).map(o => o.iv);
+        if (ivs.length) { emIv = ivs.reduce((t, x) => t + x, 0) / ivs.length; break; }
+      }
+      if (emIv > 0 && emIv < 3) em = S * emIv * Math.sqrt(1 / 252);
+    }
+    if (em) { levels.push({ name: 'EM+', k: +(S + em).toFixed(2), val: 0 }); levels.push({ name: 'EM-', k: +(S - em).toFixed(2), val: 0 }); }
+    // Max pain do vencimento mais próximo com open interest relevante
+    let maxPain = null;
+    {
+      const e = exps.find(e => ops.filter(o => +o.exp === e).reduce((t, o) => t + o.oi, 0) > 1000);
+      if (e) {
+        const oe = ops.filter(o => +o.exp === e && o.oi > 0), ks = [...new Set(oe.map(o => o.strike))].filter(k => Math.abs(k - S) / S < 0.1);
+        let best = Infinity;
+        for (const k of ks) { const pay = oe.reduce((t, o) => t + o.oi * (o.type === 'C' ? Math.max(0, k - o.strike) : Math.max(0, o.strike - k)), 0); if (pay < best) { best = pay; maxPain = k; } }
+      }
+    }
+    const cOIt = all.reduce((t, s) => t + s.cOI, 0), pOIt = all.reduce((t, s) => t + s.pOI, 0);
+    const extras = { imaK, em, emIv, maxPain, pcOI: cOIt ? pOIt / cOIt : null, gexTotal: totalAtSpot, v0: v0 ? v0.k : null, c0: c0 ? c0.k : null };
+    levels.sort((a, b) => b.k - a.k);
+
+    // Heatmap: próximos 6 vencimentos
+    const hmExps = exps.slice(0, 6);
+    return { extras, timeText: data.timeText || '', S, now, flip, regime, totalAtSpot, all, view, levels, acel, prof, exps, hmExps, nextExp, symbol: data.symbol, count: ops.length };
+  }
+
+  function pineString(res, sym) {
+    const f = x => (Math.round(x * 100) / 100).toString();
+    const L = res.levels.map(l => `${l.name}:${f(l.k)}`).join(';');
+    const prof = res.all.filter(s => s.k >= res.S * 0.96 && s.k <= res.S * 1.04);
+    const mx = Math.max(1, ...prof.map(s => Math.max(s.cG, -s.pG)));
+    const fmx = Math.max(1, ...prof.map(s => Math.abs(s.cG) + Math.abs(s.pG)));
+    const P = prof.filter(s => (Math.abs(s.cG) + Math.abs(s.pG)) / fmx >= 0.25).map(s => `${f(s.k)}:${Math.round(s.cG / mx * 100)}:${Math.round(s.pG / mx * 100)}`).join(';');
+    const t = res.timeText || '';
+    return `PGEX|${sym}|S=${f(res.S)}|T=${t}|L=${L}|P=${P}`;
+  }
+
+  return { parse, compute, pineString, estimateSpot, bsGamma, parseOcc, parseExpText };
+})();
+
+
+</script>
+<script>
+{
+const $ = i => document.getElementById(i);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+const A = { QQQ: { cfd: 'NAS100', id: 'Q' }, SPY: { cfd: 'US500', id: 'S' } };
+const st = { QQQ: null, SPY: null };
+let soFortes = (store.get('pgex_fortes') ?? '1') === '1';
+const fmt = (x, d = 2) => isFinite(x) ? x.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—';
+const fmtM = x => { const a = Math.abs(x); return (x < 0 ? '-' : '') + (a >= 1e9 ? fmt(a / 1e9, 1) + 'bi' : a >= 1e6 ? fmt(a / 1e6, 0) + 'mi' : fmt(a / 1e3, 0) + 'mil'); };
+const pnum = s => { s = String(s || '').trim().replace(/\s/g, ''); if (!s) return NaN; const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.'); if (lc > ld) s = s.replace(/\./g, '').replace(',', '.'); else if (lc < 0 && /^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); else s = s.replace(/,/g, ''); return parseFloat(s); };
+
+const NOME = { 'V+': 'V+', 'V': 'V', 'FLIP': 'FLIP', 'C': 'C', 'C+': 'C+', 'IMA': 'ÍMÃ', 'V0': 'TETO DIA', 'C0': 'PISO DIA', 'EM+': 'MÁX ESP', 'EM-': 'MÍN ESP' };
+const PRIO = ['V+', 'C+', 'FLIP', 'V', 'C', 'V0', 'C0', 'IMA', 'EM+', 'EM-'];
+// junta níveis no mesmo preço: o principal fica com o nome, os outros entram como extra (ex.: C+ · ÍMÃ · PISO DIA)
+function mesclar(levels) { const m = new Map(); for (const l of levels) { const k = +l.k.toFixed(2); if (!m.has(k)) m.set(k, []); m.get(k).push(l); } return [...m.values()].map(g => { g.sort((a, b) => PRIO.indexOf(a.name) - PRIO.indexOf(b.name)); return { ...g[0], extra: g.slice(1).map(x => x.name) }; }); }
+const rotulo = l => (NOME[l.name] || l.name) + (l.extra && l.extra.length ? ' · ' + l.extra.map(x => NOME[x] || x).join(' · ') : '');
+const NOMELONGO = { 'V+': 'V+ super venda', 'V': 'V venda', 'FLIP': 'FLIP', 'C': 'C compra', 'C+': 'C+ super compra', 'IMA': 'Ímã (maior gama)', 'V0': 'Teto do dia (opções que vencem hoje)', 'C0': 'Piso do dia (opções que vencem hoje)', 'EM+': 'Máx. esperada do dia', 'EM-': 'Mín. esperada do dia' };
+const clsDe = n => n === 'FLIP' ? 'tF' : n === 'IMA' ? 'tI' : n[0] === 'E' ? 'tE' : n[0] === 'V' ? 'tV' : 'tC';
+// guarda só o necessário para redesenhar depois de recarregar
+function resumo(r, fonte) {
+  const keep = r.all.filter(s => s.k >= r.S * 0.94 && s.k <= r.S * 1.06).map(s => ({ k: s.k, cG: s.cG, pG: s.pG, net: s.net, cV: s.cV, pV: s.pV, near: s.near, byExp: Object.fromEntries(r.hmExps.map(e => [e, s.byExp[e] || 0])) }));
+  return { extras: r.extras || {}, S: r.S, flip: r.flip, regime: r.regime, levels: r.levels, timeText: r.timeText, hmExps: r.hmExps, strikes: keep, pine: '', fonte };
+}
+
+function view(a) {
+  const r = st[a]; if (!r) return null;
+  const etfNow = pnum($('e' + A[a].id) && $('e' + A[a].id).value) || r.S;
+  const cfdNow = pnum($('c' + A[a].id) && $('c' + A[a].id).value);
+  const q = cfdNow > 0 ? cfdNow / etfNow : NaN;
+  return { r, px: etfNow, q, cfdNow };
+}
+const cv = (v, k, d = 1) => isFinite(v.q) ? fmt(k * v.q, d) : fmt(k);
+
+// strikes menores (10% a 25% da força do maior) entre dois preços: pausas prováveis / alvos parciais
+function pausas(r, de, ate) {
+  const lo = Math.min(de, ate), hi = Math.max(de, ate);
+  const bk = new Map();
+  for (const s of r.strikes) { if (Math.abs(s.k - r.S) / r.S > 0.04) continue; const k = Math.round(s.k); bk.set(k, (bk.get(k) || 0) + Math.abs(s.cG) + Math.abs(s.pG)); }
+  const mx = Math.max(1, ...bk.values());
+  const usados = new Set(r.levels.map(l => Math.round(l.k)));
+  return [...bk.entries()].filter(([k, f]) => k > lo + 0.4 && k < hi - 0.4 && f / mx >= 0.10 && !usados.has(k)).map(([k, f]) => ({ k, f: f / mx })).sort((a, b) => Math.abs(a.k - de) - Math.abs(b.k - de));
+}
+// próximo nível de QUALQUER tipo (V, V+, FLIP, ÍMÃ, máx/mín esperada, 0DTE) na direção da operação
+function proxAcima(r, de) { const c = r.levels.filter(l => l.k > de * 1.0005).sort((a, b) => a.k - b.k)[0]; return c ? c.k : null; }
+function proxAbaixo(r, de) { const c = r.levels.filter(l => l.k < de * 0.9995).sort((a, b) => b.k - a.k)[0]; return c ? c.k : null; }
+function sinal(v) {
+  const { r, px } = v;
+  const up = r.flip ? px >= r.flip : r.regime === 'positivo';
+  const res = r.levels.filter(l => l.name[0] === 'V' && l.k > px).sort((a, b) => a.k - b.k)[0];
+  const sup = r.levels.filter(l => l.name[0] === 'C' && l.k < px).sort((a, b) => b.k - a.k)[0];
+  const near = r.strikes.filter(s => Math.abs(s.k - px) / px <= 0.01).reduce((t, s) => t + s.near, 0);
+  const w = r.strikes.filter(s => Math.abs(s.k - px) / px <= 0.03);
+  const cV = w.reduce((t, s) => t + s.cV, 0), pV = w.reduce((t, s) => t + s.pV, 0);
+  const dRes = res ? (res.k - px) / px : 1, dSup = sup ? (px - sup.k) / px : 1;
+  const buy = [
+    [up, 'Acima do FLIP (calmo)'],
+    [dSup <= 0.003, sup ? `Perto do piso ${NOME[sup.name] || sup.name}` : 'Perto de um piso'],
+    [cV > pV, 'Fluxo do dia: mais calls'],
+    [near > 0, 'Opções do dia freiam perto do preço'],
+    [dRes >= 0.004, 'Espaço até o teto']
+  ];
+  const sell = [
+    [!up, 'Abaixo do FLIP (acelera)'],
+    [dRes <= 0.003, res ? `Perto do teto ${NOME[res.name] || res.name}` : 'Perto de um teto'],
+    [pV > cV, 'Fluxo do dia: mais puts'],
+    [near < 0, 'Opções do dia aceleram perto do preço'],
+    [dSup >= 0.004, 'Espaço até o piso']
+  ];
+  const sb = buy.filter(x => x[0]).length, ss = sell.filter(x => x[0]).length;
+  let lado = 'wait';
+  if (sb >= 3 && sb > ss) lado = 'buy'; else if (ss >= 3 && ss > sb) lado = 'sell';
+  const pad = px * 0.0015;
+  let tr = null;
+  if (lado === 'buy') tr = { e: sup && dSup <= 0.003 ? sup.k : px, s: (sup ? sup.k : px) - pad, a: proxAcima(r, sup && dSup <= 0.003 ? sup.k : px) ?? (res ? res.k : px * 1.006), como: sup && dSup <= 0.003 ? `Compra se ${NOME[sup.name] || sup.name} segurar (pavio ou fechamento de volta acima no 5 min).` : `Compra no rompimento com fechamento acima, ou num recuo que segure.` };
+  if (lado === 'sell') tr = { e: res && dRes <= 0.003 ? res.k : px, s: (res ? res.k : px) + pad, a: proxAbaixo(r, res && dRes <= 0.003 ? res.k : px) ?? (sup ? sup.k : px * 0.994), como: res && dRes <= 0.003 ? `Venda se ${NOME[res.name] || res.name} rejeitar (pavio ou fechamento de volta abaixo no 5 min).` : `Venda na perda com fechamento abaixo, ou num repique que falhe.` };
+  if (tr) {
+    const ps = pausas(r, tr.e, tr.a);
+    tr.p1 = ps.length ? ps[0].k : (tr.e + tr.a) / 2;
+    tr.p1nome = ps.length ? 'um strike menor no caminho, onde o preço pode pausar' : 'o meio do caminho até o alvo final';
+  }
+  return { buy, sell, sb, ss, lado, tr, res, sup, cV, pV, up };
+}
+
+function vazio(a, txt) { return `<section class="card"><div class="ch"><h2>${A[a].cfd}<small>via ${a}</small></h2><span class="reg nd">SEM DADOS</span></div><div class="empty">${txt || 'Carregue o CSV do ' + a + ' da Cboe.'}</div></section>`; }
+function secPainel(a) {
+  const id = A[a].id, cfd = A[a].cfd, r = st[a];
+  if (!r) return vazio(a);
+  const cfdVal = store.get('pgex_cfd_' + a) || '', etfVal = store.get('pgex_etf_' + a) || '';
+  return `<section class="card">
+    <div class="ch"><h2>${cfd}<small>via ${a}</small></h2><span class="reg" id="rg${id}"></span></div>
+    <div class="sec"><div class="prices">
+      <div><label for="c${id}">${cfd} agora</label><input id="c${id}" class="n" inputmode="decimal" placeholder="digite o preço" value="${esc(cfdVal)}"></div>
+      <div><label for="e${id}">${a} agora</label><input id="e${id}" class="n" inputmode="decimal" placeholder="${fmt(r.S)}" value="${esc(etfVal)}"></div>
+      <div><label>FLIP no ${cfd}</label><div class="big n" id="fl${id}">—</div></div>
+    </div></div>
+    <div class="sec resu" id="rs${id}"></div>
+    <div class="two">
+      <div class="sec"><div class="st"><span>SINAL</span><span id="sc${id}"></span></div><div id="sg${id}"></div></div>
+      <div class="sec"><div class="st"><span>NÍVEIS</span><span>distância</span></div><div class="lad" id="ld${id}"></div></div>
+    </div>
+  </section>`;
+}
+function secPre(a) {
+  const id = A[a].id, cfd = A[a].cfd, r = st[a];
+  if (!r) return vazio(a);
+  return `<section class="card">
+    <div class="ch"><h2>${cfd}<small>pré-market · dados ${esc(r.timeText || '')}</small></h2></div>
+    <div class="sec"><div class="st"><span>MAPA DO DIA</span></div><div class="mapa" id="mp${id}"></div></div>
+    <div class="sec"><div class="st"><span>SIMULADOR DA ABERTURA</span><button id="sb${id}" style="min-height:30px;padding:0 10px;font-size:11.5px">Voltar ao preço atual</button></div>
+      <p class="mut" style="margin:-4px 0 12px;font-size:12.5px">Arraste para cima ou para baixo na escada para escolher o preço de abertura.</p>
+      <div class="sim"><div class="lad2" id="sl${id}"></div><div class="scard" id="sc2${id}"></div></div></div>
+  </section>`;
+}
+function secGama(a) {
+  const id = A[a].id, cfd = A[a].cfd, r = st[a];
+  if (!r) return vazio(a);
+  return `<section class="card">
+    <div class="ch"><h2>${cfd}<small>gama por strike · ${a}</small></h2><button class="fz" style="margin-left:auto;min-height:30px;padding:0 10px;font-size:11.5px">${soFortes ? 'Só os fortes ✓' : 'Todos os strikes'}</button></div>
+    <div class="sec"><div class="prof" id="pf${id}"></div>
+      <div class="leg"><span style="--c:var(--g)">Calls · dealer freia</span><span style="--c:var(--r)">Puts · dealer acelera</span><span style="--c:var(--am)">FLIP</span><span style="--c:var(--bl)">Preço agora</span></div></div>
+    <div class="two">
+      <div class="sec"><div class="st"><span>FLUXO DO DIA</span><span>volume ±3%</span></div><div id="fx${id}"></div>
+        <div class="st" style="margin-top:18px"><span>PRESSÃO DAS OPÇÕES DO DIA</span><span>vencem hoje</span></div><div class="prof" id="tp${id}"></div></div>
+      <div class="sec"><div class="st"><span>HEATMAP</span><span>strike × vencimento</span></div><div id="hm${id}"></div></div>
+    </div>
+  </section>`;
+}
+function secTV(a) {
+  const id = A[a].id, cfd = A[a].cfd, r = st[a];
+  if (!r) return vazio(a);
+  return `<section class="card">
+    <div class="ch"><h2>${cfd}<small>para o TradingView</small></h2></div>
+    <div class="sec"><div class="st"><span>TEXTO PARA O INDICADOR PGEX</span><span id="cpst${id}"></span></div>
+      <textarea class="out" id="out${id}" readonly></textarea>
+      <button id="cp${id}" style="margin-top:8px">Copiar para o indicador PGEX</button></div>
+    <div class="sec"><div class="st"><span>LINHAS EM PREÇO DO ${cfd}</span><span id="lnst${id}"></span></div>
+      <div class="tvl" id="tv${id}"></div>
+      <button id="cl${id}" style="margin-top:10px">Copiar lista de linhas</button></div>
+  </section>`;
+}
+
+function perfil(el, r, px, key, rows, v) {
+  const lv = Object.fromEntries(r.levels.filter(l => ['V+','V','C+','C','IMA','V0','C0'].includes(l.name)).map(l => [l.k, l.name]));
+  const bk = new Map();
+  for (const s of r.strikes) { if (Math.abs(s.k - px) / px > 0.025 && !(r.flip && Math.abs(s.k - r.flip) / px < 0.004)) continue; const k = Math.round(s.k); const b = bk.get(k) || { k, cG: 0, pG: 0, near: 0 }; b.cG += s.cG; b.pG += s.pG; b.near += s.near; bk.set(k, b); }
+  let vis = [...bk.values()].sort((a, b) => b.k - a.k);
+  if (soFortes) {
+    const fz = s => key === 'near' ? Math.abs(s.near) : Math.abs(s.cG) + Math.abs(s.pG);
+    const mxF = Math.max(1, ...vis.map(fz));
+    vis = vis.filter(s => fz(s) / mxF >= 0.25 || lv[s.k]);
+  }
+  let list = vis;
+  if (vis.length > rows) { const n = Math.ceil(vis.length / rows); list = vis.filter((s, i) => i % n === 0 || lv[s.k]); }
+  const L = s => key === 'near' ? Math.min(0, s.near) : s.pG, R = s => key === 'near' ? Math.max(0, s.near) : s.cG;
+  const mx = Math.max(1, ...list.map(s => Math.max(Math.abs(L(s)), Math.abs(R(s)))));
+  // marcadores que NÃO são strikes: FLIP e preço atual, colocados na posição certa entre os strikes
+  const rowsAll = list.map(s => ({ t: 'k', k: s.k, s }));
+  rowsAll.push({ t: 'now', k: px });
+  if (r.flip) rowsAll.push({ t: 'flip', k: r.flip });
+  rowsAll.sort((a, b) => b.k - a.k || (a.t === 'k' ? 1 : -1));
+  const conv = k => v && isFinite(v.q) ? fmt(k * v.q, 1) : fmt(k);
+  const NM = { 'V+': 'V+', 'V': 'V', 'C+': 'C+', 'C': 'C', 'IMA': 'ÍMÃ', 'V0': 'V0', 'C0': 'C0' };
+  const cores = { 'V+': 'var(--neon)', 'C+': 'var(--neon)', 'IMA': 'var(--gold)', 'V0': 'var(--bl)', 'C0': 'var(--bl)', 'V': 'var(--sky)', 'C': 'var(--sky)' };
+  el.style.gridTemplateRows = '';
+  el.style.height = '';
+  el.innerHTML = rowsAll.map(x => {
+    if (x.t === 'flip') return `<div class="mk flipm"><span>FLIP</span><b class="n">${fmt(x.k)}</b><em class="n">${conv(x.k)}</em><i></i></div>`;
+    if (x.t === 'now') return `<div class="mk nowm"><span>AGORA</span><b class="n">${fmt(x.k)}</b><em class="n">${conv(x.k)}</em><i></i></div>`;
+    const sk = x.s, n = lv[sk.k];
+    return `<div class="pr2" title="${fmt(sk.k)}: calls ${fmtM(R(sk))} / puts ${fmtM(L(sk))}"><span class="k n">${fmt(sk.k, sk.k % 1 ? 1 : 0)}</span><span class="l"><i style="width:${Math.abs(L(sk)) / mx * 100}%"></i></span><span class="r"><i style="width:${Math.abs(R(sk)) / mx * 100}%"></i></span><span class="nm" style="color:${n ? cores[n] : 'transparent'}">${n ? NM[n] : ''}</span></div>`;
+  }).join('');
+}
+
+function desenhar(a) {
+  const id = A[a].id, v = view(a); if (!v) return;
+  const { r, px } = v, cfd = A[a].cfd, s = sinal(v);
+  const rg = $('rg' + id);
+  rg.className = 'reg ' + (s.up ? 'up' : 'dn');
+  rg.textContent = s.up ? 'GAMA POSITIVO · CALMO' : 'GAMA NEGATIVO · ACELERA';
+  $('fl' + id).textContent = r.flip ? cv(v, r.flip) : '—';
+  // sinal
+  const titulo = { buy: 'VIÉS DE COMPRA', sell: 'VIÉS DE VENDA', wait: 'AGUARDAR' }[s.lado];
+  const sub = s.lado === 'wait' ? `Poucas confluências (compra ${s.sb}/5, venda ${s.ss}/5). Espere o preço chegar num nível.` : s.tr.como;
+  const ck = (arr, h) => `<h4>${h}</h4><h4></h4>` + arr.map(([ok, t]) => `<div class="${ok ? 'y' : 'x'}"><i>${ok ? '✓' : '·'}</i>${t}</div>`).join('');
+  $('sc' + id).textContent = `compra ${s.sb}/5 · venda ${s.ss}/5`;
+  $('sg' + id).innerHTML = `<div class="sig ${s.lado}"><b>${titulo}</b><p>${sub}</p>${s.tr ? `<div class="trade"><div><span>Entrada</span><b class="n">${cv(v, s.tr.e)}</b></div><div><span>Stop</span><b class="n">${cv(v, s.tr.s)}</b></div><div><span>Alvo 1 · parcial</span><b class="n">${cv(v, s.tr.p1)}</b></div><div><span>Alvo 2 · final</span><b class="n">${cv(v, s.tr.a)}</b></div></div><p class="mut" style="font-size:11.5px;margin:8px 0 0">Alvo 1 = ${s.tr.p1nome}. Realize parte ali e leve o stop para a entrada.</p>` : ''}</div>
+    <div class="ck">${ck(s.buy.slice(0, 5), 'COMPRA')}</div><div class="ck" style="margin-top:4px">${ck(s.sell, 'VENDA')}</div>
+    ${isFinite(v.q) ? '' : `<p class="mut" style="font-size:12px;margin:10px 0 0">Digite o preço do ${cfd} acima para ver tudo em pontos do ${cfd}.</p>`}`;
+  // escada
+  const alvo = s.up ? s.res : s.sup;
+  const lvls = mesclar(r.levels).concat([{ name: 'AGORA', k: px }]).sort((x, y) => y.k - x.k);
+  $('ld' + id).innerHTML = lvls.map(l => {
+    if (l.name === 'AGORA') return `<div class="lv now"><span class="t" style="color:var(--bl)">AGORA</span><span class="pr n">${cv(v, px)}<small>${a} ${fmt(px)}</small></span><span class="d">${r.timeText ? 'dados ' + esc(r.timeText.slice(11)) : ''}</span></div>`;
+    const isA = alvo && l.k === alvo.k;
+    const cls = isA ? 'tA' : clsDe(l.name);
+    const dp = isFinite(v.q) ? (l.k - px) * v.q : (l.k - px);
+    const pct = (l.k - px) / px * 100;
+    return `<div class="lv ${isA ? 'alvo' : ''}"><span class="t ${cls}">${isA ? 'ALVO' : esc(NOME[l.name] || l.name)}</span><span class="pr n">${cv(v, l.k)}<small>${isA ? esc(rotulo(l)) + ' · ' : l.extra && l.extra.length ? esc(l.extra.map(x => NOME[x] || x).join(' · ')) + ' · ' : ''}${a} ${fmt(l.k)}</small></span><span class="d n"><b>${dp > 0 ? '+' : ''}${fmt(dp, isFinite(v.q) ? 0 : 2)} pts</b>${pct > 0 ? '+' : ''}${fmt(pct, 2)}%</span></div>`;
+  }).join('');
+  perfil($('pf' + id), r, px, 'g', 44, v);
+  perfil($('tp' + id), r, px, 'near', 26, v);
+  // fluxo
+  const tot = s.cV + s.pV || 1, pc = s.cV ? s.pV / s.cV : NaN;
+  $('fx' + id).innerHTML = `<div class="flow"><div style="width:${s.cV / tot * 100}%;background:var(--g)">Calls ${fmt(s.cV / tot * 100, 0)}%</div><div style="width:${s.pV / tot * 100}%;background:var(--r)">Puts ${fmt(s.pV / tot * 100, 0)}%</div></div><p class="mut" style="font-size:12px;margin:6px 0 0">Put/Call do volume: <b style="color:var(--ink)">${fmt(pc, 2)}</b>. Acima de 1 = mais gente se protegendo de queda.</p>`;
+  // heatmap
+  const hs = r.strikes.filter(x => Math.abs(x.k - px) / px <= 0.02 && (x.k % 1 === 0)).sort((x, y) => y.k - x.k).filter((x, i, arr) => arr.length <= 22 || x.k % 2 === 0);
+  const ex = r.hmExps.slice(0, 5), mx = Math.max(1, ...hs.flatMap(x => ex.map(e => Math.abs(x.byExp[e] || 0))));
+  const dd = e => new Date(+e).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+  $('hm' + id).innerHTML = `<table class="hm"><thead><tr><th></th>${ex.map(e => `<th>${dd(e)}</th>`).join('')}</tr></thead><tbody>${hs.map(x => `<tr><td class="k n">${fmt(x.k, 0)}</td>${ex.map(e => { const g = x.byExp[e] || 0, al = Math.round(Math.min(1, Math.abs(g) / mx) ** 0.6 * 90); return `<td style="background:color-mix(in srgb, ${g >= 0 ? 'var(--g)' : 'var(--r)'} ${al}%, transparent)" title="${fmtM(g)}"></td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+  $('out' + id).value = r.pine + (isFinite(v.q) ? '|R=' + v.q.toFixed(5) : '');
+  $('cpst' + id).textContent = isFinite(v.q) ? `inclui a razão ${fmt(v.q, 4)} (${cfd} ÷ ${a})` : `digite o ${cfd} agora para levar a razão junto`;
+  // mapa do dia
+  const X = r.extras || {}, L1 = n => r.levels.find(l => l.name === n);
+  const vpL = L1('V+'), cpL = L1('C+'), emA = L1('EM+'), emB = L1('EM-');
+  const P2 = k => k == null ? '—' : cv(v, k);
+  const coinc = k => { const o = []; if (vpL && vpL.k === k) o.push('V+'); if (cpL && cpL.k === k) o.push('C+'); if (X.v0 === k) o.push('teto do dia'); if (X.c0 === k) o.push('piso do dia'); return o; };
+  const imaC = X.imaK != null ? coinc(X.imaK) : [];
+  const ptsQ = x => fmt(x * (isFinite(v.q) ? v.q : 1), isFinite(v.q) ? 0 : 2);
+  const it = (t, val, txt) => `<div class="it"><span>${t}</span><b class="n">${val}</b><i>${txt}</i></div>`;
+  const play = [];
+  if (vpL && cpL) play.push(`<b>Range do dia:</b> entre o C+ (${P2(cpL.k)}) e o V+ (${P2(vpL.k)}). Dentro dele, os níveis tendem a segurar: opere a reação nos extremos.`);
+  if (vpL) play.push(`<b>Rompeu o V+ e fechou acima?</b> O teto vira piso. Compra no reteste do V+, alvo ${emA ? 'na máx. esperada (' + P2(emA.k) + ')' : 'no próximo V'}.`);
+  if (cpL) play.push(`<b>Perdeu o C+ e o reteste falhou?</b> Sinal de continuação. Venda no reteste por baixo, alvo ${emB ? 'na mín. esperada (' + P2(emB.k) + ')' : 'no próximo C'}.`);
+  if (emA && emB) play.push(`<b>Fora da faixa esperada</b> (${P2(emB.k)} a ${P2(emA.k)}) o movimento está esticado: chance maior de devolver. Evite entrar a favor lá fora.`);
+  if (X.imaK != null) play.push(`<b>Ímã em ${P2(X.imaK)}:</b> com o preço longe dele, a tendência é voltar.${imaC.length ? ' Ele coincide com ' + imaC.join(' e ') + ', o que deixa esse nível ainda mais forte.' : ''}`);
+  play.push(`<b>${s.up ? 'Acima do FLIP' : 'Abaixo do FLIP'}:</b> ${s.up ? 'mercado calmo, priorize reversões nos níveis.' : 'movimentos rápidos, priorize rompimentos e use stop maior ou mão menor.'}`);
+  if (!r.extras || r.extras.imaK === undefined) { $('mp' + id).innerHTML = `<div class="play" style="text-align:center"><b>CARREGUE O CSV DE NOVO</b><p style="margin:8px 0 0">Estes dados foram salvos numa versão antiga da plataforma e não têm o mapa do dia. Clique em <b>Carregar CSV</b> e escolha o arquivo do ${a} outra vez.</p></div>`; return; }
+  $('mp' + id).innerHTML =
+    it('Faixa esperada do dia', emA && emB ? `${P2(emB.k)} – ${P2(emA.k)}` : '—', X.em ? `±${ptsQ(X.em)} pts (IV ${fmt(X.emIv * 100, 1)}%). 68% de chance de o dia fechar dentro.` : 'Sem IV suficiente.') +
+    it('Ímã (maior gama)', P2(X.imaK), imaC.length ? 'Coincide com ' + imaC.join(' e ') + ': nível reforçado.' : 'O preço tende a ser puxado para cá.') +
+    it('Teto / piso do dia', `${P2(X.v0)} / ${P2(X.c0)}`, 'Das opções que vencem hoje. São barreiras e ímãs fortes durante o pregão.') +
+    it('Max pain', P2(X.maxPain), 'Preço onde as opções do vencimento mais próximo perdem mais valor. Puxa no dia do vencimento.') +
+    it('Saldo de gama', X.gexTotal != null ? fmtM(X.gexTotal) : '—', X.gexTotal < 0 ? 'Negativo: dealers aceleram os movimentos.' : 'Positivo: dealers freiam os movimentos.') +
+    it('Put/Call (posições)', X.pcOI ? fmt(X.pcOI, 2) : '—', X.pcOI > 1 ? 'Mais puts que calls: mercado protegido para queda.' : 'Mais calls que puts.') +
+    `<div class="play"><b>ROTEIRO DO DIA</b><ol>${play.map(x => `<li>${x}</li>`).join('')}</ol></div>`;
+  // resumo em português simples
+  const vp = r.levels.find(l => l.name === 'V+'), cp = r.levels.find(l => l.name === 'C+');
+  const P = k => `<b>${cv(v, k)}</b>`;
+  const lin = [];
+  lin.push(s.up
+    ? `O ${cfd} está em ${P(px)}, <span class="g">acima do FLIP</span> (${P(r.flip)}). Os dealers <b>freiam</b> o preço: dia mais travado, bom para reversão nos níveis.`
+    : `O ${cfd} está em ${P(px)}, <span class="r">abaixo do FLIP</span>${r.flip ? ` (${P(r.flip)}, ${fmt(Math.abs(r.flip - px) / px * 100, 1)}% acima)` : ''}. Os dealers <b>aceleram</b> o preço: quedas e altas andam mais rápido.`);
+  if (vp || cp) lin.push(`Teto mais forte: ${vp ? '<span class="g">V+</span> em ' + P(vp.k) : '—'}. Piso mais forte: ${cp ? '<span class="r">C+</span> em ' + P(cp.k) : '—'}.`);
+  if (alvo) lin.push(`Para onde tende a ir: <span class="a">ALVO</span> em ${P(alvo.k)} (${NOME[alvo.name] || alvo.name}), a ${fmt(Math.abs(alvo.k - px) * (isFinite(v.q) ? v.q : 1), isFinite(v.q) ? 0 : 2)} pts.`);
+  $('rs' + id).innerHTML = lin.map(x => `<p>${x}</p>`).join('');
+  // linhas para o TradingView
+  const nomes = NOMELONGO;
+  const cor = n => n === 'FLIP' ? 'var(--am)' : n === 'IMA' ? '#ffd54f' : n[0] === 'E' ? '#c4a7ff' : n[0] === 'V' ? 'var(--g)' : 'var(--r)';
+  $('tv' + id).innerHTML = mesclar(r.levels).map(l => `<div><span style="color:${alvo && alvo.k === l.k ? 'var(--bl)' : cor(l.name)};font-weight:700;font-size:12px">${nomes[l.name]}${l.extra && l.extra.length ? ' · ' + l.extra.map(x => NOME[x] || x).join(' · ') : ''}${alvo && alvo.k === l.k ? ' · ALVO' : ''}</span><b class="n">${cv(v, l.k)}</b></div>`).join('');
+  $('lnst' + id).textContent = isFinite(v.q) ? '' : `digite o ${cfd} agora para converter`;
+  $('cl' + id).onclick = async () => { const t = mesclar(r.levels).map(l => `${nomes[l.name]}${l.extra && l.extra.length ? ' · ' + l.extra.map(x => NOME[x] || x).join(' · ') : ''}${alvo && alvo.k === l.k ? ' (ALVO)' : ''}: ${isFinite(v.q) ? (l.k * v.q).toFixed(1) : l.k}`).join('\n'); try { await navigator.clipboard.writeText(t); $('lnst' + id).textContent = 'Copiado!'; } catch (e) { $('lnst' + id).textContent = 'Não consegui copiar: anote os valores acima.'; } };
+}
+
+const simPx = { QQQ: null, SPY: null };
+function keyLv(r) { return mesclar(r.levels.filter(l => ['EM+', 'V+', 'V', 'FLIP', 'IMA', 'C+', 'C', 'EM-', 'V0', 'C0'].includes(l.name))).sort((a, b) => b.k - a.k); }
+function zonaDe(r, p) {
+  const L1 = n => r.levels.find(l => l.name === n);
+  const ea = L1('EM+'), eb = L1('EM-'), vp = L1('V+'), cp = L1('C+');
+  if (ea && p > ea.k) return 'out-up';
+  if (eb && p < eb.k) return 'out-dn';
+  if (vp && p > vp.k) return 'up';
+  if (cp && p < cp.k) return 'down';
+  if (r.flip && p >= r.flip) return 'calm';
+  return r.flip ? 'acel' : (r.regime === 'positivo' ? 'calm' : 'acel');
+}
+const ZCLS = { 'out-up': 'z-out', 'out-dn': 'z-out', up: 'z-up', calm: 'z-calm', acel: 'z-acel', down: 'z-down' };
+const ZNOME = { 'out-up': 'ESTICADO PARA CIMA', 'out-dn': 'ESTICADO PARA BAIXO', up: 'ACIMA DO TETO FORTE', calm: 'ZONA CALMA', acel: 'ZONA RÁPIDA', down: 'ABAIXO DO PISO FORTE' };
+const ZCOR = { 'out-up': 'var(--mut)', 'out-dn': 'var(--mut)', up: 'var(--bl)', calm: 'var(--g)', acel: 'var(--neon)', down: 'var(--r)' };
+function cenario(a) {
+  const id = A[a].id, v = view(a); if (!v || !$('sl' + id)) return;
+  const r = v.r, lv = keyLv(r); if (!lv.length) return;
+  const hi = Math.max(...lv.map(l => l.k), v.px) * 1.0025, lo = Math.min(...lv.map(l => l.k), v.px) * 0.9975;
+  let p = simPx[a] ?? v.px; p = Math.min(hi, Math.max(lo, p));
+  const pos = k => (hi - k) / (hi - lo) * 100;
+  const C = k => cv(v, k), pts = d => isFinite(v.q) ? fmt(d * v.q, 0) + ' pts' : fmt(d, 2);
+  // zonas
+  const cortes = [hi, ...lv.map(l => l.k), lo];
+  let zh = '';
+  for (let i = 0; i < cortes.length - 1; i++) {
+    const t = cortes[i], b = cortes[i + 1]; if (t - b <= 0) continue;
+    const z = zonaDe(r, (t + b) / 2);
+    zh += `<div class="z ${ZCLS[z]} ${z === zonaDe(r, p) && p <= t && p >= b ? 'on' : ''}" style="top:${pos(t)}%;height:${pos(b) - pos(t)}%"></div>`;
+  }
+  // rótulos sem encavalar
+  const cor = n => n === 'FLIP' ? 'var(--am)' : n === 'IMA' ? 'var(--gold)' : n[0] === 'E' ? '#c4a7ff' : (n === 'V+' || n === 'C+') ? 'var(--neon)' : 'var(--sky)';
+  let last = -99, lh = '';
+  for (const l of lv) {
+    let y = pos(l.k) / 100 * 440; if (y - last < 17) y = last + 17; last = y;
+    lh += `<div class="ln" style="top:${pos(l.k)}%;border-color:${cor(l.name)};opacity:.55"></div><div class="lb" style="top:${y}px;color:${cor(l.name)}">${esc(rotulo(l))} ${C(l.k)}<small>${fmt(l.k)}</small></div>`;
+  }
+  const zp = zonaDe(r, p);
+  $('sl' + id).innerHTML = zh + lh + `<div class="zl" style="top:6px;color:${ZCOR[zp]}">${ZNOME[zp]}</div><div class="pm" style="top:${pos(p)}%"><b class="n">ABERTURA ${C(p)}</b></div>`;
+  // caminhos
+  const acima = lv.filter(l => l.k > p).sort((x, y) => x.k - y.k), abaixo = lv.filter(l => l.k < p).sort((x, y) => y.k - x.k);
+  const u1 = acima[0], u2 = acima[1], d1 = abaixo[0], d2 = abaixo[1];
+  const nm = l => l ? `${rotulo(l)} ${C(l.k)}` : '—';
+  const L1 = n => r.levels.find(l => l.name === n);
+  const vp = L1('V+'), cp = L1('C+'), ea = L1('EM+'), eb = L1('EM-');
+  const T = {
+    'out-up': ['O preço está acima da máxima esperada para o dia. Movimento esticado: é mais comum devolver do que continuar.', `Venda só com rejeição forte no 5 min. Alvo: volta para ${nm(ea || vp)}.`, 'Não compre o topo esticado: a chance de devolver é maior que a de continuar.'],
+    'out-dn': ['O preço está abaixo da mínima esperada para o dia. Movimento esticado: é mais comum repicar do que continuar caindo.', `Compra só com rejeição forte no 5 min. Alvo: volta para ${nm(eb || cp)}.`, 'Não venda o fundo esticado: a chance de repique é maior.'],
+    up: [`O preço passou do V+, o teto mais forte. Quando isso acontece, o antigo teto costuma virar piso.`, `Compra no reteste do V+ (${vp ? C(vp.k) : '—'}) se segurar. Alvos: ${nm(u1)}${u2 ? ' e depois ' + nm(u2) : ''}.`, `Não venda só porque subiu. Se fechar de volta abaixo do V+, foi rompimento falso: saia e volta o range.`],
+    calm: [`Acima do FLIP o mercado tende a ficar calmo: o preço vai e volta entre os níveis, que costumam segurar.`, `Compra na defesa de ${nm(d1)}, alvo ${nm(u1)}. Venda na rejeição de ${nm(u1)}, alvo ${nm(d1)}.`, `Não persiga rompimento no meio do range. Stop curto, alvos curtos.`],
+    acel: [`Abaixo do FLIP o mercado tende a ficar nervoso: o preço anda rápido e os níveis rompem com mais facilidade.`, `Espere o preço chegar num extremo: compra se ${nm(cp || d1)} segurar (alvo ${nm(u1)}); venda se perder ${nm(cp || d1)} (alvo ${nm(d2 || eb)}).`, `Não opere no meio da zona. Stop maior ou mão menor.`],
+    down: [`O preço perdeu o C+, o piso mais forte. Sem esse piso, as quedas costumam andar rápido.`, `Venda no reteste do C+ (${cp ? C(cp.k) : '—'}) por baixo, se falhar. Alvos: ${nm(d1)}${d2 ? ' e depois ' + nm(d2) : ''}.`, `Não compre "porque está barato" sem rejeição clara: os dealers estão vendendo junto.`]
+  }[zp];
+  const dist = (x, y) => isFinite(v.q) ? fmt(Math.abs(x - y) * v.q, 0) + ' pts' : fmt(Math.abs(x - y), 2);
+  const entre = `${u1 ? nm(u1) : 'sem teto marcado'} (acima) e ${d1 ? nm(d1) : 'sem piso marcado'} (abaixo)`;
+  const pz = alvo => { if (!alvo) return ''; const ps = pausas(r, p, alvo.k).slice(0, 2); return ps.length ? `<br><span class="mut">No caminho, pode pausar em: ${ps.map(x => C(x.k)).join(' e ')} (strikes menores)</span>` : ''; };
+  const lado = (titulo, cor, a1, a2, verbo) => `<div class="blk" style="background:var(--bg);border:1px solid var(--ln)"><b style="color:${cor}">${titulo}</b>${a1 ? `1º · bate em <strong style="color:${cor}">${nm(a1)}</strong> <span class="mut">(a ${dist(a1.k, p)})</span>${pz(a1)}` : 'Nenhum nível marcado nessa direção.'}${a2 ? `<br>2º · se ${verbo}, segue até <strong style="color:${cor}">${nm(a2)}</strong> <span class="mut">(a ${dist(a2.k, p)})</span>` : ''}</div>`;
+  $('sc2' + id).innerHTML = `<h3 style="color:${ZCOR[zp]}">${ZNOME[zp]}</h3>
+    <div class="sub">Abrindo em <b class="n" style="color:var(--bl)">${C(p)}</b>, o preço fica entre ${entre}.</div>
+    <div class="blk" style="background:var(--p3)">${T[0]}</div>
+    ${lado('▲ SE O PREÇO SUBIR', 'var(--g)', u1, u2, 'romper')}
+    ${lado('▼ SE O PREÇO CAIR', 'var(--r)', d1, d2, 'perder')}
+    <div class="blk bfaz"><b>✓ O QUE FAZER</b>${T[1]}</div>
+    <div class="blk bnao"><b>✕ O QUE NÃO FAZER</b>${T[2]}</div>
+    <p class="mut" style="font-size:11.5px;margin:10px 0 0">Entre sempre com confirmação no gráfico de 5 min. É uma estimativa com os dados do arquivo, não garantia.</p>`;
+}
+function ligarSim(a) {
+  const id = A[a].id, el = $('sl' + id); if (!el) return;
+  const mover = e => { const v = view(a); if (!v) return; const lv = keyLv(v.r); const hi = Math.max(...lv.map(l => l.k), v.px) * 1.0025, lo = Math.min(...lv.map(l => l.k), v.px) * 0.9975; const rc = el.getBoundingClientRect(); const f = Math.min(1, Math.max(0, (e.clientY - rc.top) / rc.height)); simPx[a] = hi - f * (hi - lo); cenario(a); };
+  let arr = false;
+  el.onpointerdown = e => { arr = true; try { el.setPointerCapture(e.pointerId); } catch (x) {} mover(e); };
+  el.onpointermove = e => { if (arr) mover(e); };
+  el.onpointerup = el.onpointercancel = () => { arr = false; };
+  $('sb' + id).onclick = () => { simPx[a] = null; cenario(a); };
+}
+
+function chips() {
+  for (const a of ['QQQ', 'SPY']) {
+    const el = $('ch' + A[a].id), r = st[a];
+    el.className = 'chip' + (r ? (r.fonte === 'exemplo' ? ' ex' : ' ok') : '');
+    el.textContent = !r ? `${a} · sem dados` : r.fonte === 'exemplo' ? `${a} · exemplo simulado` : `${a} · ${r.timeText || ''}`;
+  }
+}
+
+function montar() {
+  const both = f => f('QQQ') + f('SPY');
+  $('g-painel').innerHTML = both(secPainel);
+  $('g-pre').innerHTML = both(secPre);
+  $('g-gama').innerHTML = both(secGama);
+  $('g-tv').innerHTML = both(secTV);
+  document.querySelectorAll('.fz').forEach(b => b.onclick = () => { soFortes = !soFortes; store.set('pgex_fortes', soFortes ? '1' : '0'); montar(); });
+  for (const a of ['QQQ', 'SPY']) {
+    if (!st[a]) continue;
+    const id = A[a].id;
+    $('c' + id).oninput = () => { store.set('pgex_cfd_' + a, $('c' + id).value); desenhar(a); cenario(a); };
+    $('e' + id).oninput = () => { store.set('pgex_etf_' + a, $('e' + id).value); simPx[a] = null; desenhar(a); cenario(a); };
+    $('cp' + id).onclick = async () => { const o = $('out' + id); try { await navigator.clipboard.writeText(o.value); $('cpst' + id).textContent = 'Copiado!'; } catch (e) { o.select(); $('cpst' + id).textContent = 'Selecionado: aperte Ctrl+C'; } };
+    desenhar(a);
+    ligarSim(a);
+    cenario(a);
+  }
+  chips();
+}
+
+function processar(texto, nome, fonte) {
+  const d = GEX.parse(texto);
+  if (!d || d.options.length < 10) throw new Error(`${nome}: não encontrei a cadeia de opções. Confira se é o CSV da Cboe com Options Range = All.`);
+  let a = d.symbol === 'QQQ' || d.symbol === 'SPY' ? d.symbol : null;
+  if (!a) { const m = /\b(QQQ|SPY)\d{6}[CP]/.exec(texto); if (m) a = m[1]; }
+  if (!a) throw new Error(`${nome}: não reconheci se é QQQ ou SPY.`);
+  if (!(d.spot > 0)) d.spot = GEX.estimateSpot(d.options);
+  const r = GEX.compute(d, { range: 0.1 });
+  const s = resumo(r, fonte);
+  s.pine = GEX.pineString(r, a);
+  st[a] = s;
+  if (fonte !== 'exemplo') { store.set('pgex_res_' + a, JSON.stringify(s)); store.set('pgex_etf_' + a, ''); }
+  return { a, n: d.options.length, r };
+}
+
+function lerArquivos(files) {
+  files = [...files]; if (!files.length) return;
+  const m = $('msg'); m.className = ''; m.textContent = `Lendo ${files.map(f => f.name).join(', ')}…`;
+  Promise.all(files.map(f => f.text().then(t => ({ t, nome: f.name })))).then(arr => {
+    setTimeout(() => {
+      const ok = [], err = [];
+      for (const { t, nome } of arr) { try { const x = processar(t, nome, 'real'); ok.push(`${x.a} (${x.n.toLocaleString('pt-BR')} opções, ${x.r.timeText || 'sem hora'})`); } catch (e) { err.push(e.message); } }
+      montar();
+      m.className = err.length ? 'err' : 'ok';
+      m.textContent = (ok.length ? `✔ Lido e calculado: ${ok.join(' · ')}. ` : '') + err.join(' ');
+      $('arq').value = '';
+    }, 20);
+  }).catch(e => { m.className = 'err'; m.textContent = 'Não consegui abrir o arquivo: ' + e.message; });
+}
+
+function exemplo() {
+  for (const [a, S] of [['QQQ', 640.28], ['SPY', 681.4]]) {
+    const cw = Math.round(S * 1.012), pw = Math.round(S * 0.985);
+    const cdf = x => 0.5 * (1 + Math.tanh(0.7978845608 * (x + 0.044715 * x * x * x))), pdf = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI);
+    let t = `"(${a})","Last: ${S}"\n"Date: December 16, 2026 at 3:59 PM ET"\nExpiration Date,Calls,Last Sale,Net,Bid,Ask,Volume,IV,Delta,Gamma,Open Interest,Strike,Puts,Last Sale,Net,Bid,Ask,Volume,IV,Delta,Gamma,Open Interest\n`;
+    for (const [d, td] of [['Wed Dec 16 2026', .25], ['Thu Dec 17 2026', 1.25], ['Fri Dec 18 2026', 2.25], ['Fri Dec 25 2026', 9.25], ['Fri Jan 15 2027', 30]]) {
+      for (let K = Math.round(S * 0.92); K <= Math.round(S * 1.08); K++) {
+        const T = td / 365, iv = 0.18 + Math.abs(K - S) / S * 1.5, sT = iv * Math.sqrt(T), d1 = (Math.log(S / K) + (0.04 + iv * iv / 2) * T) / sT, g = pdf(d1) / (S * sT), dc = cdf(d1), w = td < 3 ? 1 : 2.5;
+        const coi = Math.round(w * (1500 * Math.exp(-Math.abs(K - cw) / 5) + 400 + (K % 5 ? 0 : 1800) + (K === cw ? 16000 : 0) + (K === cw - 5 ? 6000 : 0)));
+        const poi = Math.round(w * (1600 * Math.exp(-Math.abs(K - pw) / 5) + 450 + (K % 5 ? 0 : 2000) + (K === pw ? 18000 : 0) + (K === pw + 5 ? 7000 : 0)));
+        t += [d, '', 1, 0, 1, 1, Math.round(coi * (td < 1 ? 3 : .6)), iv.toFixed(3), dc.toFixed(4), g.toFixed(4), coi, K.toFixed(2), '', 1, 0, 1, 1, Math.round(poi * (td < 1 ? 2 : .5)), iv.toFixed(3), (dc - 1).toFixed(4), g.toFixed(4), poi].join(',') + '\n';
+      }
+    }
+    processar(t, 'exemplo ' + a, 'exemplo');
+  }
+  montar();
+  $('msg').className = ''; $('msg').innerHTML = '<span style="color:var(--am)">Exemplo com dados simulados: não use para operar.</span> Carregue os CSVs da Cboe para ver os dados reais.';
+}
+
+function aba(t) {
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
+  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('on', s.id === 't-' + t));
+  store.set('pgex_aba', t);
+  if (t === 'pre') for (const a of ['QQQ', 'SPY']) cenario(a);
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => aba(b.dataset.t));
+aba(store.get('pgex_aba') || 'painel');
+$('arq').onchange = e => lerArquivos(e.target.files);
+$('exemplo').onclick = exemplo;
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); lerArquivos(e.dataTransfer.files); });
+
+for (const a of ['QQQ', 'SPY']) { try { const j = store.get('pgex_res_' + a); if (j) st[a] = JSON.parse(j); } catch (e) {} }
+montar();
+if (st.QQQ || st.SPY) { $('msg').className = 'ok'; $('msg').textContent = 'Mostrando os últimos dados carregados. Carregue CSVs novos para atualizar.'; }
+}
+</script>
+<script>if ('serviceWorker' in navigator) { addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }</script>
+</body>
+</html>
