@@ -100,9 +100,17 @@ body.drop::after{content:"Solte os CSVs aqui";position:fixed;inset:12px;border:2
 .sig b{display:block;font:900 17px Orbitron,Inter,sans-serif;letter-spacing:1px}
 .sig.buy b{color:var(--g)}.sig.sell b{color:var(--r)}.sig.wait b{color:var(--gold)}
 .sig p{margin:6px 0 0;font-size:13px}
-.trade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
-.trade div{background:rgba(7,7,11,.6);border-radius:9px;padding:8px 10px}
-.trade span{display:block;font-size:10.5px;color:var(--mut)}.trade b{font:700 15px Inter,sans-serif;letter-spacing:0}
+.trade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.trade b{white-space:nowrap}
+.trade div{border-left:3px solid var(--mut)}
+.trade div:nth-child(1){border-left-color:#C084FC}.trade div:nth-child(2){border-left-color:#FF1744}
+.trade div:nth-child(3),.trade div:nth-child(4){border-left-color:#38BDF8}
+.trade div:nth-child(2) b{color:#FF8A80!important}.trade div:nth-child(3) b,.trade div:nth-child(4) b{color:#7DD3FC!important}
+.trade div:nth-child(1) b{color:#E9D5FF!important}
+.qw{grid-column:1/-1;margin-top:8px;padding:9px 12px;border-radius:9px;background:rgba(255,23,68,.12);border:1px solid rgba(255,23,68,.45);color:#ff8a80;font-size:12.5px}
+.qw button{margin-left:8px;padding:3px 9px;font-size:11.5px}
+.trade div{background:rgba(7,7,11,.6);border-radius:10px;padding:10px 12px;min-width:0}
+.trade span{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}.trade b{display:block;font:700 19px Inter,sans-serif;letter-spacing:0}
 .ck{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;font-size:12.5px}
 .ck div{display:flex;gap:6px;align-items:baseline}.ck i{font-style:normal;font-weight:700;width:14px;flex:none}
 .ck .y{color:var(--g)}.ck .x{color:var(--dim)}
@@ -653,6 +661,7 @@ function secPainel(a) {
       <div><label for="c${id}">${cfd} agora</label><input id="c${id}" class="n" inputmode="decimal" placeholder="digite o preço" value="${esc(cfdVal)}"></div>
       <div><label for="e${id}">${a} agora</label><input id="e${id}" class="n" inputmode="decimal" placeholder="${fmt(r.S)}" value="${esc(etfVal)}"></div>
       <div><label>FLIP no ${cfd}</label><div class="big n" id="fl${id}">—</div></div>
+      <div class="qw" id="qw${id}" hidden></div>
     </div></div>
     <div class="sec resu" id="rs${id}"></div>
     <div class="two">
@@ -694,6 +703,8 @@ function secTV(a) {
     <div class="sec"><div class="st"><span>TEXTO PARA O INDICADOR PGEX</span><span id="cpst${id}"></span></div>
       <textarea class="out" id="out${id}" readonly></textarea>
       <button id="cp${id}" style="margin-top:8px">Copiar para o indicador PGEX</button></div>
+    <div class="sec"><div class="st"><span>PARA O MT5 · cole cada parte no seu campo</span><span id="m5st${id}"></span></div>
+      <div id="m5${id}" style="display:flex;flex-wrap:wrap;gap:8px"></div></div>
     <div class="sec"><div class="st"><span>LINHAS EM PREÇO DO ${cfd}</span><span id="lnst${id}"></span></div>
       <div class="tvl" id="tv${id}"></div>
       <button id="cl${id}" style="margin-top:10px">Copiar lista de linhas</button></div>
@@ -735,6 +746,13 @@ function perfil(el, r, px, key, rows, v) {
 function desenhar(a) {
   const id = A[a].id, v = view(a); if (!v) return;
   const { r, px } = v, cfd = A[a].cfd, s = sinal(v);
+  // confere a razão: se mudou muito desde a última vez, provavelmente o preço foi digitado errado
+  { const qw = $('qw' + id); if (qw) { const ant = +store.get('pgex_q_' + a) || (a === 'QQQ' ? 41.07 : 10.03); qw.hidden = true;
+    if (isFinite(v.q)) { const dif = ant > 0 ? (v.q / ant - 1) * 100 : 0;
+      if (ant > 0 && Math.abs(dif) > 1.2) { qw.hidden = false;
+        qw.innerHTML = `⚠ Confira os preços: ${cfd} ÷ ${a} deu ${fmt(v.q, 3)}, mas costuma ser ${fmt(ant, 3)} (${dif > 0 ? '+' : ''}${fmt(dif, 1)}%). Digite o ${cfd} e o ${a} do <b>mesmo momento</b>. Sem isso, os níveis ficam ${fmt(Math.abs(px * (v.q - ant)), 0)} pts fora.<button id="qok${id}">Está certo</button>`;
+        $('qok' + id).onclick = () => { store.set('pgex_q_' + a, v.q); desenhar(a); }; }
+      else store.set('pgex_q_' + a, v.q); } } }
   const rg = $('rg' + id);
   rg.className = 'reg ' + (s.up ? 'up' : 'dn');
   rg.textContent = s.up ? 'GAMA POSITIVO · CALMO' : 'GAMA NEGATIVO · ACELERA';
@@ -744,7 +762,7 @@ function desenhar(a) {
   const sub = s.lado === 'wait' ? `Poucas confluências (compra ${s.sb}/5, venda ${s.ss}/5). Espere o preço chegar num nível.` : s.tr.como;
   const ck = (arr, h) => `<h4>${h}</h4><h4></h4>` + arr.map(([ok, t]) => `<div class="${ok ? 'y' : 'x'}"><i>${ok ? '✓' : '·'}</i>${t}</div>`).join('');
   $('sc' + id).textContent = `compra ${s.sb}/5 · venda ${s.ss}/5`;
-  $('sg' + id).innerHTML = `<div class="sig ${s.lado}"><b>${titulo}</b><p>${sub}</p>${s.tr ? `<div class="trade"><div><span>Entrada</span><b class="n">${cv(v, s.tr.e)}</b></div><div><span>Stop</span><b class="n">${cv(v, s.tr.s)}</b></div><div><span>Alvo 1 · parcial</span><b class="n">${cv(v, s.tr.p1)}</b></div><div><span>Alvo 2 · final</span><b class="n">${cv(v, s.tr.a)}</b></div></div><p class="mut" style="font-size:11.5px;margin:8px 0 0">Alvo 1 = ${s.tr.p1nome}. Realize parte ali e leve o stop para a entrada.</p>` : ''}</div>
+  $('sg' + id).innerHTML = `<div class="sig ${s.lado}"><b>${titulo}</b><p>${sub}</p>${s.tr ? `<div class="trade"><div><span>Entrada</span><b class="n">${cv(v, s.tr.e)}</b></div><div><span>Stop</span><b class="n">${cv(v, s.tr.s)}</b></div><div><span>Alvo parcial</span><b class="n">${cv(v, s.tr.p1)}</b></div><div><span>Alvo final</span><b class="n">${cv(v, s.tr.a)}</b></div></div><p class="mut" style="font-size:11.5px;margin:8px 0 0">Alvo parcial = ${s.tr.p1nome}. Realize parte ali e leve o stop para a entrada.</p>` : ''}</div>
     <div class="ck">${ck(s.buy.slice(0, 5), 'COMPRA')}</div><div class="ck" style="margin-top:4px">${ck(s.sell, 'VENDA')}</div>
     ${isFinite(v.q) ? '' : `<p class="mut" style="font-size:12px;margin:10px 0 0">Digite o preço do ${cfd} acima para ver tudo em pontos do ${cfd}.</p>`}`;
   // escada
@@ -769,6 +787,10 @@ function desenhar(a) {
   const dd = e => new Date(+e).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
   $('hm' + id).innerHTML = `<table class="hm"><thead><tr><th></th>${ex.map(e => `<th>${dd(e)}</th>`).join('')}</tr></thead><tbody>${hs.map(x => `<tr><td class="k n">${fmt(x.k, 0)}</td>${ex.map(e => { const g = x.byExp[e] || 0, al = Math.round(Math.min(1, Math.abs(g) / mx) ** 0.6 * 90); return `<td style="background:color-mix(in srgb, ${g >= 0 ? 'var(--g)' : 'var(--r)'} ${al}%, transparent)" title="${fmtM(g)}"></td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
   $('out' + id).value = r.pine + (isFinite(v.q) ? '|R=' + v.q.toFixed(5) : '');
+  { const t5 = $('out' + id).value, pr = t5.match(/[\s\S]{1,240}/g) || [], box = $('m5' + id);
+    box.innerHTML = pr.map((p, i) => `<button data-i="${i}" style="flex:none">Copiar ${a} parte ${i + 1}</button>`).join('');
+    box.onclick = async ev => { const bt = ev.target.closest('button'); if (!bt) return; const i = +bt.dataset.i; try { await navigator.clipboard.writeText(pr[i]); $('m5st' + id).textContent = `Parte ${i + 1} copiada! Cole no campo "${a} parte ${i + 1}"`; } catch (e) { $('m5st' + id).textContent = 'Não consegui copiar'; } };
+    $('m5st' + id).textContent = `${pr.length} parte${pr.length > 1 ? 's' : ''}`; }
   $('cpst' + id).textContent = isFinite(v.q) ? `inclui a razão ${fmt(v.q, 4)} (${cfd} ÷ ${a})` : `digite o ${cfd} agora para levar a razão junto`;
   // mapa do dia
   const X = r.extras || {}, L1 = n => r.levels.find(l => l.name === n);
